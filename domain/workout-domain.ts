@@ -22,6 +22,14 @@ export const updateRoundWeight = (rounds: RoundEntry[], roundIndex: number, weig
 
 const pad = (value: number) => String(value).padStart(2, '0')
 export const localDateIso = (date = new Date()) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+// UTC day numbers keep local calendar-date arithmetic independent of daylight saving.
+export const calendarDayNumber = (date: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const timestamp = Date.parse(`${date}T00:00:00Z`)
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date
+    ? timestamp / 86400000
+    : null
+}
 export const localTimeIso = (date = new Date()) => `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 export const formatWorkoutDuration = (durationSeconds: number) => `${Math.floor(durationSeconds / 60)}:${pad(durationSeconds % 60)}`
 // Local time of day the workout took place; date-only legacy workouts start at midnight.
