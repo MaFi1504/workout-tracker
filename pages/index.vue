@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { combineDateAndTime, localDateIso, localTimeIso, nextRoundSide, updateRoundWeight, workoutVolume } from '~/domain/workout-domain'
 import type { RoundEntry, Workout, WorkoutExercise } from '~/composables/useWorkoutStorage'
 import { matchesExerciseSearch } from '~/utils/exerciseMatching'
+import { useAchievements } from '~/composables/useAchievements'
+import { buildAchievements } from '~/domain/achievements'
+import type { AchievementMedal } from '~/domain/achievements'
 
 const { settings, customExercises, workouts, seedExercises, replaceSeedExercises, addWorkout, addExercise, isTimedExercise, measurementLabel, activeWorkout, resetActiveWorkout, setFocus } = useWorkoutStorage()
 const route = useRoute()
@@ -176,6 +179,9 @@ const focus = computed({
   set: setFocus
 })
 const availableExercises = computed(() => [...seedExercises.value, ...customExercises.value])
+const { progress, refresh: refreshAchievements } = useAchievements(workouts, availableExercises)
+const newMedals = ref<AchievementMedal[]>([])
+const celebration = ref<HTMLElement | null>(null)
 
 const filteredExercises = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -489,7 +495,9 @@ const handleAddWorkout = () => {
     return
   }
 
-  addWorkout({
+  refreshAchievements()
+  const previousMedals = new Set(progress.value.medals.map((medal) => medal.id))
+  const savedWorkout = addWorkout({
     date: form.value.date,
     createdAt: combineDateAndTime(form.value.date, localTimeIso()),
     ...(durationSeconds.value === undefined ? {} : { durationSeconds: durationSeconds.value }),
@@ -505,10 +513,18 @@ const handleAddWorkout = () => {
     })),
     notes: form.value.notes
   })
+  newMedals.value = buildAchievements(workouts.value, availableExercises.value).medals
+    .filter((medal) => !previousMedals.has(medal.id) && (!('workoutId' in medal) || medal.workoutId === savedWorkout.id))
 
   collapsedDraftExerciseIds.value = new Set()
   completedDraftExerciseIds.value = new Set()
   resetActiveWorkout()
+  if (newMedals.value.length) {
+    void nextTick(() => {
+      celebration.value?.scrollIntoView({ block: 'start' })
+      celebration.value?.focus({ preventScroll: true })
+    })
+  }
 }
 </script>
 
@@ -535,6 +551,18 @@ const handleAddWorkout = () => {
           <strong>{{ totalVolume }} kg</strong>
         </article>
       </section>
+
+      <ClientOnly>
+        <section v-if="newMedals.length" ref="celebration" class="achievement-celebration" tabindex="-1" aria-labelledby="new-medals-title">
+          <div role="status">
+            <h2 id="new-medals-title">{{ settings.language === 'de' ? 'Training gespeichert. Neue Medaillen verdient!' : 'Workout saved. New medals unlocked!' }}</h2>
+            <p>{{ settings.language === 'de' ? 'Dein Einsatz hat sich ausgezahlt. Feiere deinen Erfolg!' : 'A little celebration for your hard work. You earned this!' }}</p>
+          </div>
+          <AchievementGallery :medals="newMedals" :catalog="availableExercises" :language="settings.language" />
+          <button type="button" class="secondary-button" @click="newMedals = []">{{ settings.language === 'de' ? 'Weiter trainieren' : 'Keep going' }}</button>
+        </section>
+        <AchievementSummary :progress="progress" :language="settings.language" />
+      </ClientOnly>
 
       <section class="two-column-layout">
         <div class="panel">
@@ -933,6 +961,27 @@ p {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 1rem;
   margin-bottom: 1.5rem;
+}
+
+.content > :deep(.achievement-summary) {
+  margin-bottom: 1.5rem;
+}
+
+.achievement-celebration {
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border: 2px solid #dac9f5;
+  border-radius: 24px;
+  background: #faf6ff;
+}
+
+.achievement-celebration h2 {
+  margin-top: 0;
+  font-size: 1.3rem;
+}
+
+.achievement-celebration > button {
+  margin-top: 1rem;
 }
 
 .metric-card,

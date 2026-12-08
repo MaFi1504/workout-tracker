@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 const props = defineProps<{
-  activePage: 'overview' | 'exercises' | 'analytics' | 'tools'
+  activePage: 'overview' | 'exercises' | 'analytics' | 'tools' | 'wrapped' | 'achievements'
 }>()
 
 const { settings, setLanguage } = useWorkoutStorage()
@@ -13,14 +13,18 @@ const translations = {
     overview: 'Overview',
     exercises: 'Exercises',
     logbook: 'Logbook',
-    tools: 'Tools'
+    tools: 'Tools',
+    wrapped: 'Wrapped',
+    achievements: 'Achievements'
   },
   de: {
     appName: 'Workout Tracker',
     overview: 'Übersicht',
     exercises: 'Übungen',
     logbook: 'Protokoll',
-    tools: 'Werkzeuge'
+    tools: 'Werkzeuge',
+    wrapped: 'Jahresrückblick',
+    achievements: 'Erfolge'
   }
 } as const
 
@@ -68,6 +72,12 @@ const selectLanguage = (language: 'en' | 'de') => {
       </NuxtLink>
       <NuxtLink to="/tools" class="app-navigation-link" :class="{ active: props.activePage === 'tools' }">
         {{ t.tools }}
+      </NuxtLink>
+      <NuxtLink to="/wrapped" class="app-navigation-link" :class="{ active: props.activePage === 'wrapped' }">
+        {{ t.wrapped }}
+      </NuxtLink>
+      <NuxtLink to="/achievements" class="app-navigation-link" :class="{ active: props.activePage === 'achievements' }">
+        {{ t.achievements }}
       </NuxtLink>
     </nav>
   </header>
